@@ -1,0 +1,27 @@
+{
+  "name": "acp-bridge",
+  "version": "1.0.0",
+  "description": "ACP bridge: proxy CLI stdio agents to WebSocket, with a built-in web UI",
+  "type": "module",
+  "main": "dist/server.js",
+  "bin": {
+    "acp-bridge": "dist/server.js"
+  },
+  "scripts": {
+    "build": "tsc && node -e \"const{cpSync}=require('fs');cpSync('src/public','dist/public',{recursive:true})\"",
+    "start": "node dist/server.js",
+    "dev": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "^0.16.1",
+    "express": "^4.21.2",
+    "ws": "^8.18.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.3",
+    "@types/ws": "^8.5.14",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3"
+  }
+}
