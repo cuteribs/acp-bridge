@@ -59,12 +59,12 @@
   .sidebar-section h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--fg2); margin-bottom: 10px; }
   .form-group { margin-bottom: 10px; }
   .form-group label { display: block; font-size: 12px; color: var(--fg2); margin-bottom: 4px; }
-  .form-group input, .form-group textarea {
+  .form-group input, .form-group textarea, .form-group select {
     width: 100%; background: var(--bg3); border: 1px solid var(--border);
     color: var(--fg); font-family: var(--font-mono); font-size: 12px;
     padding: 5px 8px; border-radius: var(--radius); outline: none;
   }
-  .form-group input:focus, .form-group textarea:focus { border-color: var(--blue); }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: var(--blue); }
   .form-group textarea { resize: vertical; min-height: 48px; }
 
   .btn {
@@ -81,15 +81,11 @@
   .btn-full    { width: 100%; }
   .btn-sm      { padding: 4px 10px; font-size: 12px; }
 
-  #sessions-list { flex: 1; overflow-y: auto; padding: 8px; }
-  .session-item {
-    padding: 6px 8px; border-radius: var(--radius); cursor: pointer;
-    font-size: 12px; font-family: var(--font-mono); color: var(--fg2);
-    border: 1px solid transparent;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .session-item:hover { background: var(--bg3); }
-  .session-item.active { border-color: var(--blue); color: var(--fg); background: var(--blue-dim); }
+  #sessions-list { flex: 1; overflow-y: auto; padding: 8px; display: none; }
+
+  /* Model selector dropdown */
+  #model-selector { width: 100%; margin-right: 8px; }
+  #model-selector option { background: var(--bg3); color: var(--fg); }
 
   /* ── Chat area ── */
   #chat-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -221,7 +217,7 @@
   #input-bar {
     padding: 10px 14px; background: var(--bg2);
     border-top: 1px solid var(--border);
-    display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0;
+    display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; flex-wrap: wrap;
   }
   #prompt-input {
     flex: 1; background: var(--bg3); border: 1px solid var(--border);
@@ -231,6 +227,14 @@
   }
   #prompt-input:focus { border-color: var(--blue); }
   #prompt-input:disabled { opacity: .5; }
+  #model-selector {
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--fg); padding: 5px 8px; border-radius: var(--radius);
+    cursor: pointer; font-family: var(--font-mono); font-size: 12px;
+    outline: none;
+  }
+  #model-selector:focus { border-color: var(--blue); }
+  #model-selector:disabled { opacity: .5; cursor: not-allowed; }
 
   /* Setup screen */
   #setup-screen {
@@ -244,17 +248,7 @@
   .setup-card p  { font-size: 13px; color: var(--fg2); margin-bottom: 20px; }
 
   /* Auth section */
-  .auth-method-item { margin-bottom: 8px; }
-  .auth-method-item input[type="password"] {
-    width: 100%; background: var(--bg3); border: 1px solid var(--border);
-    color: var(--fg); font-family: var(--font-mono); font-size: 12px;
-    padding: 4px 8px; border-radius: var(--radius); outline: none; margin-bottom: 5px;
-  }
-  .auth-method-item input[type="password"]:focus { border-color: var(--blue); }
-  #auth-status { font-size: 12px; margin-bottom: 8px; }
-  .auth-ok  { color: var(--green); }
-  .auth-wait { color: var(--fg2); }
-  .auth-err { color: var(--red); }
+  .auth-method-item { display: none; }
 
   /* Scrollbar */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -282,10 +276,6 @@
           <input id="cfg-url" type="text" value="" placeholder="ws://localhost:3000/ws">
         </div>
         <div class="form-group">
-          <label>Agent Command</label>
-          <input id="cfg-command" type="text" placeholder="gemini --acp">
-        </div>
-        <div class="form-group">
           <label>Working Directory</label>
           <input id="cfg-cwd" type="text" placeholder="/path/to/project">
         </div>
@@ -295,11 +285,11 @@
       <!-- Auth section — populated after initialize returns authMethods -->
       <div class="sidebar-section" id="auth-section" style="display:none">
         <h2>Authentication</h2>
-        <div id="auth-status"></div>
-        <div id="auth-methods-list"></div>
+        <div id="auth-status" style="display:none"></div>
+        <div id="auth-methods-list" style="display:none"></div>
       </div>
 
-      <div class="sidebar-section" style="flex-shrink:0">
+      <div class="sidebar-section" style="flex-shrink:0;display:none">
         <h2>Sessions</h2>
         <button id="btn-new-session" class="btn btn-ghost btn-full btn-sm" disabled>＋ New Session</button>
       </div>
@@ -312,7 +302,7 @@
       <div id="setup-screen">
         <div class="setup-card">
           <h2>ACP Bridge</h2>
-          <p>Connect to the bridge server on the left, then create a session to start chatting with your agent.</p>
+          <p>Connect to the bridge server on the left. A session will be created automatically to start chatting with your agent.</p>
           <p style="font-size:12px;color:var(--fg2);margin-top:8px">
             Make sure your bridge is running:<br>
             <code style="color:var(--orange);font-family:var(--font-mono)">node dist/server.js --command "gemini --acp"</code>
@@ -326,6 +316,11 @@
         <span style="font-size:12px;color:var(--fg2);margin-left:4px">Agent is thinking…</span>
       </div>
       <div id="input-bar" style="display:none">
+        <div class="form-group" style="margin: 0; flex: 0 0 auto; min-width: 180px;">
+          <select id="model-selector" disabled>
+            <option value="">Select model…</option>
+          </select>
+        </div>
         <textarea id="prompt-input" placeholder="Type a message… (Shift+Enter for newline, Enter to send)" rows="1" disabled></textarea>
         <button id="btn-send" class="btn btn-primary" disabled>Send</button>
         <button id="btn-cancel" class="btn btn-danger" style="display:none">Stop</button>
@@ -737,7 +732,6 @@ function wireAcpHandlers() {
 
 async function doConnect() {
   const rawUrl   = $('cfg-url').value.trim();
-  const command  = $('cfg-command').value.trim();
   const cwd      = $('cfg-cwd').value.trim();
 
   if (!rawUrl) { alert('Please enter the bridge WebSocket URL'); return; }
@@ -746,7 +740,6 @@ async function doConnect() {
   let wsUrl = rawUrl;
   try {
     const u = new URL(rawUrl);
-    if (command) u.searchParams.set('command', command);
     if (cwd)     u.searchParams.set('cwd', cwd);
     wsUrl = u.toString();
   } catch {
@@ -773,8 +766,6 @@ async function doConnect() {
     $('btn-connect').textContent = 'Reconnect';
     $('btn-connect').onclick = doConnect;
     $('btn-connect').disabled = false;
-    $('btn-new-session').disabled = true;
-    $('auth-section').style.display = 'none';
     setProcessing(false);
   };
 
@@ -802,14 +793,26 @@ async function doConnect() {
   $('btn-connect').textContent = 'Disconnect';
   $('btn-connect').disabled = false;
   $('btn-connect').onclick = doDisconnect;
-  $('btn-new-session').disabled = false;
 
   // Show messages area
   $('setup-screen').style.display = 'none';
   $('messages').style.display = 'flex';
   systemMsg(`Connected to ${agentName}. Protocol v${initResult.protocolVersion}.`);
 
-  loadAuthMethods(initResult.authMethods ?? []);
+  // Auto-create a session
+  try {
+    const sessionResult = await acp.request('session/new', { cwd: cwd || '/', mcpServers: [] });
+    const { sessionId, models } = sessionResult;
+    sessions.set(sessionId, { toolCallUpdaters: new Map() });
+    activateSession(sessionId);
+    // Update model selector with available models
+    if (models?.availableModels) {
+      updateModelSelector(models.availableModels, models.currentModelId);
+    }
+    systemMsg(`Session created: ${sessionId}`);
+  } catch (err) {
+    systemMsg('Failed to create session: ' + err.message);
+  }
 }
 
 async function doDisconnect() {
@@ -817,123 +820,46 @@ async function doDisconnect() {
   setStatus('', 'Disconnected');
   $('btn-connect').textContent = 'Connect';
   $('btn-connect').onclick = doConnect;
-  $('btn-new-session').disabled = true;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Authentication
+// Model selector
 // ─────────────────────────────────────────────────────────────────────────────
 
-let storedAuthMethods = [];
+let availableModels = [];
+let selectedModel = null;
 
-function loadAuthMethods(methods) {
-  storedAuthMethods = methods ?? [];
-  const section = $('auth-section');
-  const list = $('auth-methods-list');
-  $('auth-status').innerHTML = '';
-  list.innerHTML = '';
-
-  if (!storedAuthMethods.length) {
-    section.style.display = 'none';
-    return;
+function updateModelSelector(modelList, currentModelId) {
+  const selector = $('model-selector');
+  selector.innerHTML = '<option value="">Select model…</option>';
+  
+  for (const model of modelList) {
+    const opt = document.createElement('option');
+    opt.value = model.modelId;
+    opt.textContent = model.name || model.modelId;
+    selector.appendChild(opt);
   }
-  section.style.display = '';
-
-  for (const method of storedAuthMethods) {
-    const methodId = method.id ?? method.methodId;
-    const name = method.name ?? methodId;
-    const meta = method._meta ?? {};
-
-    const item = document.createElement('div');
-    item.className = 'auth-method-item';
-
-    // Methods with an api-key meta get an input field
-    if (meta['api-key'] !== undefined) {
-      item.innerHTML = `
-        <div style="font-size:12px;color:var(--fg2);margin-bottom:4px">${esc(name)}</div>
-        <input type="password" id="apikey-${methodId}" placeholder="Paste API key…">
-        <button class="btn btn-primary btn-full btn-sm" id="auth-btn-${methodId}">Use key</button>`;
-      list.appendChild(item);
-      document.getElementById(`auth-btn-${methodId}`).onclick = () => {
-        const key = document.getElementById(`apikey-${methodId}`).value.trim();
-        if (key) doAuthenticate(methodId, { 'api-key': key });
-      };
-    } else {
-      item.innerHTML = `<button class="btn btn-ghost btn-full btn-sm" id="auth-btn-${methodId}">${esc(name)}</button>`;
-      list.appendChild(item);
-      document.getElementById(`auth-btn-${methodId}`).onclick = () => doAuthenticate(methodId, null);
-    }
+  
+  if (modelList.length > 0) {
+    selector.disabled = false;
+    const toSelect = currentModelId || modelList[0].modelId;
+    selector.value = toSelect;
+    selectedModel = toSelect;
   }
 }
 
-async function doAuthenticate(methodId, extraMeta) {
-  // Disable the clicked button while auth is in progress
-  const btn = document.getElementById(`auth-btn-${methodId}`);
-  if (btn) btn.disabled = true;
-
-  const statusEl = $('auth-status');
-  statusEl.innerHTML = `<span class="auth-wait">⏳ Signing in…</span>`;
-
-  // For Google OAuth, a browser window will open — show a hint after a few seconds
-  let hintTimer = null;
-  if (methodId === 'oauth-personal') {
-    hintTimer = setTimeout(() => {
-      systemMsg('🔐 A browser window should have opened for Google sign-in. Check the stderr output above for the sign-in URL if the browser didn\'t open automatically.');
-    }, 3000);
-  }
-
+async function setModel(sessionId, modelId) {
+  if (!sessionId || !modelId) return;
+  
   try {
-    const params = { methodId };
-    if (extraMeta) params._meta = extraMeta;
-    await acp.request('authenticate', params);
-
-    if (hintTimer) clearTimeout(hintTimer);
-
-    const name = storedAuthMethods.find(m => (m.id ?? m.methodId) === methodId)?.name ?? methodId;
-    statusEl.innerHTML = `<span class="auth-ok">✅ ${esc(name)}</span>`;
-
-    // Grey out all method buttons — user is signed in
-    for (const m of storedAuthMethods) {
-      const b = document.getElementById(`auth-btn-${m.id ?? m.methodId}`);
-      if (b) b.disabled = true;
-    }
-    systemMsg(`✅ Signed in with "${name}". You can now create a session.`);
-
+    await acp.request('unstable_setSessionModel', {
+      sessionId: sessionId,
+      modelId: modelId
+    });
+    selectedModel = modelId;
   } catch (err) {
-    if (hintTimer) clearTimeout(hintTimer);
-    statusEl.innerHTML = `<span class="auth-err">❌ ${esc(err.message ?? 'Sign-in failed')}</span>`;
-    if (btn) btn.disabled = false;
-    systemMsg('Sign-in failed: ' + (err.message ?? 'Unknown error'));
+    systemMsg('Failed to set model: ' + err.message);
   }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Session management
-// ─────────────────────────────────────────────────────────────────────────────
-
-async function doNewSession() {
-  const cwd = $('cfg-cwd').value.trim() || '/';
-  let result;
-  try {
-    result = await acp.request('session/new', { cwd, mcpServers: [] });
-  } catch (err) {
-    // Error code -32000 means authentication is required
-    if (err.code === -32000 || (err.message ?? '').toLowerCase().includes('auth')) {
-      systemMsg('🔐 Authentication required. Please sign in using the Authentication panel on the left.');
-      if (storedAuthMethods.length) $('auth-section').style.display = '';
-    } else {
-      systemMsg('Failed to create session: ' + err.message);
-    }
-    return;
-  }
-
-  const { sessionId } = result;
-  sessions.set(sessionId, { toolCallUpdaters: new Map() });
-  addSessionToSidebar(sessionId);
-  activateSession(sessionId);
-  // clear messages for fresh session
-  $('messages').innerHTML = '';
-  systemMsg(`Session created: ${sessionId}`);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -993,7 +919,6 @@ async function boot() {
     if (res.ok) {
       const cfg = await res.json();
       $('cfg-url').value = `ws://${location.host}/ws`;
-      if (cfg.command) $('cfg-command').value = cfg.command;
       if (cfg.cwd)     $('cfg-cwd').value     = cfg.cwd;
     }
   } catch {
@@ -1002,13 +927,18 @@ async function boot() {
 
   // Event listeners
   $('btn-connect').onclick     = doConnect;
-  $('btn-new-session').onclick = doNewSession;
   $('btn-send').onclick        = doSend;
   $('btn-cancel').onclick      = doCancel;
 
   $('prompt-input').addEventListener('input', autoResizeTextarea);
   $('prompt-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
+  });
+
+  $('model-selector').addEventListener('change', (e) => {
+    if (activeSessionId) {
+      setModel(activeSessionId, e.target.value);
+    }
   });
 }
 
